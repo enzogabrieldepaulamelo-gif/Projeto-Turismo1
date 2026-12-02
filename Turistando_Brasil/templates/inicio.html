@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Turistando Brasil | Descubra novos lugares</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/leaflet.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <header class="topo">
+        <div class="limite topo-conteudo">
+            <a class="marca" href="{{ url_for('inicio') }}">✦ Turistando Brasil</a>
+            <nav class="menu" aria-label="Menu principal">
+                <a href="#explorar">Explorar</a>
+                <a href="#lugares">Destinos</a>
+                <a href="#enviar">Enviar ponto</a>
+                {% if logado %}
+                {% if perfil == 'admin' %}<a href="{{ url_for('admin') }}">Administração</a>{% endif %}
+                <span>{{ usuario }}</span>
+                <form action="{{ url_for('sair') }}" method="post">
+                    <button class="link-conta" type="submit">Sair</button>
+                </form>
+                {% else %}
+                <a class="link-conta" href="{{ url_for('login') }}">Minha conta</a>
+                {% endif %}
+            </nav>
+        </div>
+    </header>
+
+    {# Avisos do servidor (ex.: resultado de envio sem JavaScript) ficam no topo, bem visíveis #}
+    {% with mensagens=get_flashed_messages(with_categories=true) %}{% if mensagens %}<div class="avisos limite">{% for categoria,mensagem in mensagens %}<p class="aviso {{ categoria }}">{{ mensagem }}</p>{% endfor %}</div>{% endif %}{% endwith %}
+    <div id="avisos-js" aria-live="polite"></div>
+
+    <main>
+        <section class="destaque limite">
+            <span class="etiqueta">Seu próximo destino começa aqui</span>
+            <h1>Descubra lugares que merecem uma visita.</h1>
+            <p>Explore cidades brasileiras e conheça espaços para adicionar ao seu roteiro.</p>
+            <a class="acao" href="#explorar">Começar a explorar</a>
+        </section>
+
+        <section class="bloco limite" id="explorar">
+            <div class="cabecalho-bloco">
+                <div>
+                    <span class="etiqueta">Planeje sua viagem</span>
+                    <h2>Encontre uma cidade</h2>
+                </div>
+                <p>Escolha um estado e depois selecione o município.</p>
+            </div>
+            <div class="painel-filtros">
+                <div class="campo">
+                    <label for="estado">Estado</label>
+                    <select id="estado"><option value="">Selecione um estado</option></select>
+                </div>
+                <div class="campo">
+                    <label for="cidade">Cidade</label>
+                    <select id="cidade" disabled><option value="">Selecione uma cidade</option></select>
+                </div>
+                <button id="buscar" class="acao" type="button">Selecionar destino</button>
+            </div>
+            <p id="mensagem-busca" class="mensagem" role="status" aria-live="polite"></p>
+        </section>
+
+        <section class="bloco limite" aria-labelledby="titulo-mapa">
+            <div class="cabecalho-bloco">
+                <div>
+                    <span class="etiqueta">Explore visualmente</span>
+                    <h2 id="titulo-mapa">Mapa interativo</h2>
+                </div>
+                <p>Clique no mapa para marcar um local de interesse.</p>
+            </div>
+            <div id="mapa" aria-label="Mapa interativo"></div>
+        </section>
+
+        <section class="bloco limite" id="lugares">
+            <div class="cabecalho-bloco">
+                <div>
+                    <span class="etiqueta">Para se inspirar</span>
+                    <h2 id="titulo-destinos">Conheça a cidade selecionada</h2>
+                </div>
+                <p id="subtitulo-destinos">Selecione uma cidade no filtro para descobrir atrações próximas.</p>
+            </div>
+            <div class="grade-destinos" id="lista-destinos"></div>
+
+            <section class="formulario-card enviar-ponto" id="enviar">
+                <h2>Enviar um ponto turístico</h2>
+                <p>Conhece um lugar que merece estar aqui? Envie para a comunidade. Ele aparece para todos depois que o administrador aprovar; até lá, você acompanha o andamento em “Seus envios”.</p>
+                {% if logado %}
+                <form id="form-envio" action="{{ url_for('enviar_ponto') }}" method="post">
+                    <label for="envio-nome">Nome do local</label>
+                    <input id="envio-nome" name="nome" maxlength="120" required>
+                    <label for="envio-cidade">Cidade</label>
+                    <input id="envio-cidade" name="cidade" maxlength="80" required>
+                    <label for="envio-estado">Estado (sigla ou nome)</label>
+                    <input id="envio-estado" name="estado" maxlength="40" placeholder="Ex.: SP ou São Paulo" required>
+                    <label for="envio-descricao">Descrição</label>
+                    <textarea id="envio-descricao" name="descricao" minlength="10" maxlength="600" placeholder="Conte por que vale a visita" required></textarea>
+                    <button class="acao" type="submit">Enviar para aprovação</button>
+                    <p class="retorno" id="retorno-envio" role="status"></p>
+                </form>
+                <h3 class="titulo-envios">Seus envios</h3>
+                <ul class="lista-envios" id="meus-envios">
+                    {% for p in meus_pontos %}
+                    <li><strong>{{ p.nome }}</strong> — {{ p.cidade }}, {{ p.estado }}
+                        <span class="selo {{ p.status }}">{% if p.status == 'pendente' %}Aguardando aprovação{% elif p.status == 'aprovado' %}Publicado{% else %}Não aprovado{% endif %}</span></li>
+                    {% endfor %}
+                </ul>
+                <p class="vazio-envios" id="sem-envios"{% if meus_pontos %} hidden{% endif %}>Você ainda não enviou nenhum ponto.</p>
+                {% else %}
+                <a class="link-atracao" href="{{ url_for('login') }}">Entre ou crie uma conta para enviar.</a>
+                {% endif %}
+            </section>
+        </section>
+    </main>
+
+    <footer class="rodape"><div class="limite">Turistando Brasil • Projeto de guia turístico colaborativo</div></footer>
+    <script>window.TURISTANDO = { logado: {{ 'true' if logado else 'false' }}, usuario: {{ usuario|tojson }} };</script>
+    <script src="{{ url_for('static', filename='js/leaflet.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>
